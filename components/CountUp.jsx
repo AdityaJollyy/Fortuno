@@ -14,14 +14,21 @@ const DURATION = 400;
 export function CountUp({ value }) {
   // Server and no-JS render the real figure, never a zero.
   const [shown, setShown] = useState(value);
+  const [previousValue, setPreviousValue] = useState(value);
   const animated = useRef(false);
 
+  // A later value (the budget was edited) lands instantly. On the very first
+  // render previousValue === value, so this cannot fire on mount — the count-up
+  // below owns that. Adjusting state during render is React's replacement for a
+  // "reset when a prop changes" effect, and it reads no ref.
+  if (previousValue !== value) {
+    setPreviousValue(value);
+    setShown(value);
+  }
+
   useEffect(() => {
-    // A later value (the budget was edited) lands instantly — mount, once.
-    if (animated.current) {
-      setShown(value);
-      return;
-    }
+    // Mount, once. Reading the ref here is fine: an effect is outside render.
+    if (animated.current) return;
     animated.current = true;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

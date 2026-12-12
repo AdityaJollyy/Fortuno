@@ -18,25 +18,7 @@ const LABEL =
 export default async function DashboardPage() {
   await auth.protect();
 
-  const [accountsResult, transactionsResult] = await Promise.all([
-    getUserAccounts(),
-    getDashboardData(),
-  ]);
-
-  const accounts = unwrap(accountsResult);
-  const transactions = unwrap(transactionsResult);
-
-  const defaultAccount = accounts.find((account) => account.isDefault);
-
-  // Depends on defaultAccount, so it cannot join the Promise.all above.
-  const budgetData = defaultAccount
-    ? unwrap(await getCurrentBudget(defaultAccount.id))
-    : null;
-
-  const totalBalance = accounts.reduce(
-    (sum, account) => sum + account.balance,
-    0,
-  );
+  const accounts = unwrap(await getUserAccounts());
 
   // Nothing printed yet — one account is the whole prerequisite.
   if (accounts.length === 0) {
@@ -67,6 +49,24 @@ export default async function DashboardPage() {
       </div>
     );
   }
+
+  const defaultAccount = accounts.find((account) => account.isDefault);
+  const accountIds = accounts.map((account) => account.id);
+
+  // Both need the account list, so they cannot start earlier — but they have
+  // no dependency on each other, so they go out together.
+  const [overviewResult, budgetResult] = await Promise.all([
+    getDashboardData(accountIds),
+    defaultAccount ? getCurrentBudget(defaultAccount.id) : null,
+  ]);
+
+  const overview = unwrap(overviewResult);
+  const budgetData = budgetResult ? unwrap(budgetResult) : null;
+
+  const totalBalance = accounts.reduce(
+    (sum, account) => sum + account.balance,
+    0,
+  );
 
   return (
     <div className="space-y-6 md:space-y-7">
@@ -104,7 +104,7 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <DashboardOverview accounts={accounts} transactions={transactions} />
+      <DashboardOverview accounts={accounts} overview={overview} />
     </div>
   );
 }

@@ -27,7 +27,24 @@ export async function getAccountWithTransactions(accountId) {
     const account = await db.account.findFirst({
       where: { id: parsed.data, userId: user.id },
       include: {
-        transactions: { orderBy: { date: "desc" } },
+        transactions: {
+          orderBy: { date: "desc" },
+          // Only the columns TransactionTable and AccountActivity read.
+          // Dropping userId/accountId/status/createdAt/updatedAt cuts roughly
+          // a third off the payload shipped to the browser.
+          select: {
+            id: true,
+            type: true,
+            amount: true,
+            description: true,
+            date: true,
+            category: true,
+            receiptUrl: true,
+            isRecurring: true,
+            recurringInterval: true,
+            nextRecurringDate: true,
+          },
+        },
         _count: { select: { transactions: true } },
       },
     });

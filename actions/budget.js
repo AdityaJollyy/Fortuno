@@ -8,6 +8,7 @@ import { ok, fail } from "@/lib/action";
 import { serializeBudget, decimalToNumber } from "@/lib/serialize";
 import { budgetAmountSchema } from "@/app/lib/schema";
 import { requireWithinRateLimit } from "@/lib/ratelimit";
+import { currentMonthWindow } from "@/lib/month";
 
 export async function getCurrentBudget(accountId) {
   try {
@@ -17,12 +18,11 @@ export async function getCurrentBudget(accountId) {
       where: { userId: user.id },
     });
 
-    // The month window is [start of this month, start of next month).
-    // `new Date(y, m + 1, 0)` is midnight on the last day of the month, so
-    // using it as an upper bound silently drops that entire final day.
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    // The month window is [start of this month, start of next month), in IST.
+    // It is half-open on purpose: `new Date(y, m + 1, 0)` is midnight on the
+    // last day of the month, so using it as an upper bound would silently drop
+    // that entire final day. See lib/month.js for why IST is built by hand.
+    const { startOfMonth, startOfNextMonth } = currentMonthWindow();
 
     const expenses = await db.transaction.aggregate({
       where: {

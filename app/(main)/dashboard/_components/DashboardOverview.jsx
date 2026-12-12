@@ -36,58 +36,39 @@ const MAX_SLICES = 6;
 const LABEL =
   "text-label font-heading font-bold tracking-[.13em] uppercase text-muted-foreground";
 
-export function DashboardOverview({ accounts, transactions }) {
+// `overview` is keyed by account id and already reduced on the server:
+// the five most recent rows and this month's expense totals per category.
+const EMPTY = { recent: [], categories: [] };
+
+export function DashboardOverview({ accounts, overview }) {
   const [selectedAccountId, setSelectedAccountId] = useState(
     accounts.find((account) => account.isDefault)?.id ?? accounts[0]?.id,
   );
 
-  const accountTransactions = transactions.filter(
-    (transaction) => transaction.accountId === selectedAccountId,
-  );
-
-  // Already sorted by date desc on the server.
-  const recentTransactions = accountTransactions.slice(0, 5);
+  const { recent: recentTransactions, categories } =
+    overview[selectedAccountId] ?? EMPTY;
 
   const now = new Date();
-  const expensesByCategory = accountTransactions.reduce((acc, transaction) => {
-    const date = new Date(transaction.date);
-
-    const isThisMonth =
-      transaction.type === "EXPENSE" &&
-      date.getMonth() === now.getMonth() &&
-      date.getFullYear() === now.getFullYear();
-
-    if (isThisMonth) {
-      acc[transaction.category] =
-        (acc[transaction.category] ?? 0) + transaction.amount;
-    }
-
-    return acc;
-  }, {});
-
-  const sortedCategories = Object.entries(expensesByCategory).sort(
-    (a, b) => b[1] - a[1],
-  );
 
   // The chip tokens are CSS custom properties, not Tailwind classes, so the
   // group name is safe to build here — nothing scans this string.
-  const pieChartData = sortedCategories
+  const pieChartData = categories
     .slice(0, MAX_SLICES)
-    .map(([id, value]) => ({
-      id,
-      name: CATEGORY_NAMES[id] ?? id,
-      value,
-      group: groupOf(id),
-      fill: `var(--cat-${groupOf(id)})`,
+    .map(({ category, amount }) => ({
+      id: category,
+      name: CATEGORY_NAMES[category] ?? category,
+      value: amount,
+      group: groupOf(category),
+      fill: `var(--cat-${groupOf(category)})`,
     }));
 
-  const remaining = sortedCategories.slice(MAX_SLICES);
+  const remaining = categories.slice(MAX_SLICES);
 
   if (remaining.length > 0) {
     pieChartData.push({
       id: "other",
       name: `Everything else (${remaining.length})`,
-      value: remaining.reduce((sum, [, value]) => sum + value, 0),
+      value: remaining.reduce((sum, { amount }) => sum + amount, 0),
       group: "other",
       fill: "var(--cat-other)",
     });

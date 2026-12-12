@@ -58,7 +58,9 @@ model Transaction {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  @@index([userId])
+  // userId alone is a prefix of this one, so a separate @@index([userId])
+  // would be dead weight on every insert.
+  @@index([userId, date])
   @@index([accountId, date])
   @@map("transactions")
 }

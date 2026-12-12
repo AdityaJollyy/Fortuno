@@ -8,11 +8,15 @@ import { useAuth } from "@clerk/nextjs";
 // whatever auth state it had on the last full page load until you hit refresh.
 //
 // This reads the client session instead, which flips the instant Clerk's session
-// changes. `serverSignedIn` covers the window before Clerk has loaded, so the
-// first paint still matches the server and nothing flashes.
-export function AuthSlot({ when, serverSignedIn, children }) {
+// changes. The header no longer calls auth() on the server at all — that one
+// call forced every route, the marketing page included, into a dynamic render.
+// Until Clerk has loaded, neither branch renders; `when="loading"` fills the
+// gap with a placeholder so the bar does not resize underneath the user.
+export function AuthSlot({ when, children }) {
   const { isLoaded, isSignedIn } = useAuth();
-  const signedIn = isLoaded ? isSignedIn : serverSignedIn;
 
-  return (when === "signed-in") === signedIn ? children : null;
+  if (when === "loading") return isLoaded ? null : children;
+  if (!isLoaded) return null;
+
+  return (when === "signed-in") === isSignedIn ? children : null;
 }
